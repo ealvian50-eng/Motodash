@@ -1,0 +1,6 @@
+{
+  "name": "Moto Dash",
+  "description": "Smart motorcycle dashboard cockpit with live speedometer, 3D turn-by-turn navigation, EV battery telemetry, dashcam recorder, ride analytics, media controls, and quick settings.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
