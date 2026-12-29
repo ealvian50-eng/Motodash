@@ -7,16 +7,20 @@ import {
   Video,
   Volume2,
   Wifi,
+  Zap,
 } from 'lucide-react';
 import type {
   DashboardTheme,
   DashcamResolution,
   GSensorSensitivity,
   MotoSettings,
+  OrientationMode,
+  RegenLevel,
   SettingsCategory,
 } from '../../types/moto';
 
 interface SettingsScreenProps {
+  isPortrait: boolean;
   settings: MotoSettings;
   snapshotCount: number;
   onUpdate: <K extends keyof MotoSettings>(key: K, value: MotoSettings[K]) => void;
@@ -29,10 +33,11 @@ const CATEGORIES: Array<{
   icon: typeof Monitor;
 }> = [
   { id: 'tampilan', label: 'Tampilan', icon: Monitor },
-  { id: 'suara', label: 'Suara & Audio', icon: Volume2 },
-  { id: 'konektivitas', label: 'Konektivitas', icon: Wifi },
-  { id: 'peta', label: 'Peta & Navigasi', icon: Map },
-  { id: 'perekaman', label: 'Perekaman', icon: Video },
+  { id: 'ev', label: 'Sistem EV', icon: Zap },
+  { id: 'suara', label: 'Suara & AVAS', icon: Volume2 },
+  { id: 'konektivitas', label: 'Koneksi', icon: Wifi },
+  { id: 'peta', label: 'Peta', icon: Map },
+  { id: 'perekaman', label: 'Dashcam', icon: Video },
 ];
 
 const THEMES: Array<{
@@ -76,6 +81,7 @@ function ToggleSwitch({
 }
 
 export function SettingsScreen({
+  isPortrait,
   settings,
   snapshotCount,
   onUpdate,
@@ -84,21 +90,28 @@ export function SettingsScreen({
   const [category, setCategory] = useState<SettingsCategory>('tampilan');
 
   return (
-    <div className="flex flex-col h-full w-full p-4 sm:p-6 gap-4 overflow-y-auto no-scrollbar">
-      {/* Header */}
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center">
+    <div className="flex flex-col h-full w-full p-4 sm:p-5 gap-4 overflow-y-auto no-scrollbar">
+      <div className="flex items-center gap-2.5 shrink-0">
+        <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center">
           <Settings className="w-5 h-5 text-sky-500 dark:text-cyan-300" />
         </div>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-wider text-slate-900 dark:text-white uppercase">
+        <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wider text-slate-900 dark:text-white uppercase">
           Pengaturan
         </h1>
       </div>
 
-      {/* 2-Column Split */}
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-5 min-h-0">
-        {/* Left Sidebar */}
-        <nav className="flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar md:border-r md:border-slate-200 dark:md:border-cyan-400/20 md:pr-4">
+      <div
+        className={`flex-1 gap-4 min-h-0 ${
+          isPortrait ? 'flex flex-col' : 'grid grid-cols-[200px_1fr]'
+        }`}
+      >
+        <nav
+          className={`flex gap-1.5 overflow-x-auto no-scrollbar shrink-0 ${
+            isPortrait
+              ? 'flex-row pb-1'
+              : 'flex-col border-r border-slate-200 dark:border-cyan-400/20 pr-3'
+          }`}
+        >
           {CATEGORIES.map((cat) => {
             const Icon = cat.icon;
             const active = category === cat.id;
@@ -107,9 +120,9 @@ export function SettingsScreen({
                 key={cat.id}
                 type="button"
                 onClick={() => setCategory(cat.id)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-sky-500 text-white shadow-[0_0_20px_-4px_rgba(14,165,233,0.65)]'
+                    ? 'bg-sky-500 text-white shadow'
                     : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-cyan-500/10'
                 }`}
               >
@@ -120,15 +133,14 @@ export function SettingsScreen({
           })}
         </nav>
 
-        {/* Right Content Pane */}
-        <div className="rounded-2xl border border-slate-200 dark:border-cyan-400/25 bg-white/80 dark:bg-[#071529]/75 p-5 sm:p-6 flex flex-col gap-6 overflow-y-auto no-scrollbar">
+        <div className="rounded-2xl border border-slate-200 dark:border-cyan-400/25 bg-white/80 dark:bg-[#071529]/75 p-4 sm:p-5 flex flex-col gap-5 overflow-y-auto no-scrollbar flex-1">
           {category === 'tampilan' && (
             <>
               <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white mb-3">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-2.5">
                   Tema Dashboard
                 </h2>
-                <div className="grid grid-cols-3 gap-3 sm:gap-4">
+                <div className="grid grid-cols-3 gap-2.5">
                   {THEMES.map((t) => {
                     const selected = settings.theme === t.id;
                     return (
@@ -136,14 +148,14 @@ export function SettingsScreen({
                         key={t.id}
                         type="button"
                         onClick={() => onUpdate('theme', t.id)}
-                        className={`group flex flex-col items-center gap-2 p-2 rounded-2xl border-2 transition-all cursor-pointer ${
+                        className={`flex flex-col items-center gap-1.5 p-1.5 rounded-xl border-2 transition-all cursor-pointer ${
                           selected
-                            ? 'border-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.4)] bg-sky-500/10'
-                            : 'border-slate-300 dark:border-slate-700 hover:border-sky-400/50'
+                            ? 'border-sky-400 bg-sky-500/10'
+                            : 'border-slate-300 dark:border-slate-700'
                         }`}
                       >
-                        <div className={`w-full h-16 sm:h-20 rounded-xl bg-gradient-to-b ${t.glow} flex items-center justify-center border border-white/10`}>
-                          <svg viewBox="0 0 80 48" className="w-16 h-10">
+                        <div className={`w-full h-14 rounded-lg bg-gradient-to-b ${t.glow} flex items-center justify-center`}>
+                          <svg viewBox="0 0 80 48" className="w-14 h-9">
                             <path
                               d="M 10 42 A 30 30 0 0 1 70 42"
                               fill="none"
@@ -151,20 +163,12 @@ export function SettingsScreen({
                               strokeWidth="4.5"
                               strokeLinecap="round"
                             />
-                            <text
-                              x="40"
-                              y="38"
-                              textAnchor="middle"
-                              fill="#ffffff"
-                              fontSize="15"
-                              fontWeight="700"
-                              className="font-display italic"
-                            >
+                            <text x="40" y="38" textAnchor="middle" fill="#fff" fontSize="15" fontWeight="700" className="font-display italic">
                               68
                             </text>
                           </svg>
                         </div>
-                        <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100">
+                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                           {t.label}
                         </span>
                       </button>
@@ -173,13 +177,39 @@ export function SettingsScreen({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-900 dark:text-white">
+                  Orientasi Layar
+                </p>
+                <div className="inline-flex p-1 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+                  {([
+                    { id: 'auto', label: 'Auto' },
+                    { id: 'portrait', label: 'Portrait' },
+                    { id: 'landscape', label: 'Landscape' },
+                  ] as Array<{ id: OrientationMode; label: string }>).map((o) => (
+                    <button
+                      key={o.id}
+                      type="button"
+                      onClick={() => onUpdate('orientation', o.id)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                        settings.orientation === o.id
+                          ? 'bg-sky-500 text-white'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
                 <div>
-                  <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">
                     Mode Malam
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Gunakan tampilan gelap kontras tinggi untuk berkendara malam
+                    Kontras tinggi untuk visibilitas berkendara malam
                   </p>
                 </div>
                 <ToggleSwitch
@@ -189,8 +219,8 @@ export function SettingsScreen({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-900 dark:text-white">
                   Satuan Kecepatan
                 </p>
                 <div className="inline-flex p-1 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
@@ -199,9 +229,9 @@ export function SettingsScreen({
                       key={unit}
                       type="button"
                       onClick={() => onUpdate('speedUnit', unit)}
-                      className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                         settings.speedUnit === unit
-                          ? 'bg-sky-500 text-white shadow'
+                          ? 'bg-sky-500 text-white'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -213,11 +243,69 @@ export function SettingsScreen({
             </>
           )}
 
+          {category === 'ev' && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+                <div>
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">
+                    Regenerative Braking
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Mengubah deselerasi menjadi pengisian balik ke baterai
+                  </p>
+                </div>
+                <div className="inline-flex p-1 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+                  {(['OFF', 'LOW', 'HIGH'] as RegenLevel[]).map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => onUpdate('regenLevel', lvl)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                        settings.regenLevel === lvl
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {lvl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
+                <div>
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">
+                    Interlock Standar Samping
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Otomatis kunci mode Parkir (P) saat standar samping turun
+                  </p>
+                </div>
+                <ToggleSwitch
+                  checked={settings.sideStandInterlock}
+                  onChange={(v) => onUpdate('sideStandInterlock', v)}
+                  label="Interlock Standar Samping"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-900 dark:text-white">
+                  Peringatan Kecepatan (&gt;100 km/h)
+                </p>
+                <ToggleSwitch
+                  checked={settings.speedWarning}
+                  onChange={(v) => onUpdate('speedWarning', v)}
+                  label="Peringatan Kecepatan"
+                />
+              </div>
+            </>
+          )}
+
           {category === 'suara' && (
             <>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">
                     Volume Utama
                   </p>
                   <span className="font-mono-num text-sm font-semibold text-sky-600 dark:text-cyan-300">
@@ -234,36 +322,25 @@ export function SettingsScreen({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
                 <div>
-                  <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
-                    Suara Mesin Virtual
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">
+                    Suara AVAS (Pejalan Kaki)
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Hasilkan suara synth elektrik mengikuti kecepatan motor
+                    Sinyal akustik halus motor listrik agar aman bagi pejalan kaki
                   </p>
                 </div>
                 <ToggleSwitch
-                  checked={settings.virtualEngineSound}
-                  onChange={(v) => onUpdate('virtualEngineSound', v)}
-                  label="Suara Mesin Virtual"
+                  checked={settings.avasSound}
+                  onChange={(v) => onUpdate('avasSound', v)}
+                  label="Suara AVAS"
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
-                  Peringatan Batas Kecepatan
-                </p>
-                <ToggleSwitch
-                  checked={settings.speedWarning}
-                  onChange={(v) => onUpdate('speedWarning', v)}
-                  label="Peringatan Batas Kecepatan"
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
-                  Beep Navigasi & Mode
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-900 dark:text-white">
+                  Beep Gear & Mode Daya
                 </p>
                 <ToggleSwitch
                   checked={settings.navBeep}
@@ -276,9 +353,9 @@ export function SettingsScreen({
 
           {category === 'konektivitas' && (
             <>
-              <div className="flex items-center justify-between gap-4 py-2">
+              <div className="flex items-center justify-between gap-3 py-2">
                 <div>
-                  <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">
                     Bluetooth Intercom & HP
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -292,13 +369,13 @@ export function SettingsScreen({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
                 <div>
-                  <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
-                    Wi-Fi Hotspot
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">
+                    Wi-Fi Sinkronisasi
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Sinkronisasi peta dan cadangan klip dashcam
+                    Cadangkan klip dashcam dan pembaruan lokasi SPKLU
                   </p>
                 </div>
                 <ToggleSwitch
@@ -307,30 +384,19 @@ export function SettingsScreen({
                   label="Wi-Fi"
                 />
               </div>
-
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
-                  Notifikasi Panggilan
-                </p>
-                <ToggleSwitch
-                  checked={settings.callNotifications}
-                  onChange={(v) => onUpdate('callNotifications', v)}
-                  label="Notifikasi Panggilan"
-                />
-              </div>
             </>
           )}
 
           {category === 'peta' && (
             <>
-              <div className="flex items-center justify-between gap-4 py-2">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
+              <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+                <p className="text-sm font-medium text-slate-900 dark:text-white">
                   Gaya Peta
                 </p>
                 <div className="inline-flex p-1 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
                   {([
                     { id: '3d', label: '3D Perspektif' },
-                    { id: '2d', label: 'Atas Datar' },
+                    { id: '2d', label: 'Datar 2D' },
                   ] as const).map((m) => (
                     <button
                       key={m.id}
@@ -348,8 +414,8 @@ export function SettingsScreen({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-900 dark:text-white">
                   Peta Offline
                 </p>
                 <ToggleSwitch
@@ -359,9 +425,9 @@ export function SettingsScreen({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
-                  Panduan Suara Belokan
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-900 dark:text-white">
+                  Panduan Suara
                 </p>
                 <ToggleSwitch
                   checked={settings.voiceGuidance}
@@ -374,8 +440,8 @@ export function SettingsScreen({
 
           {category === 'perekaman' && (
             <>
-              <div className="flex items-center justify-between gap-4 py-2">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
+              <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+                <p className="text-sm font-medium text-slate-900 dark:text-white">
                   Resolusi Dashcam
                 </p>
                 <div className="inline-flex p-1 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
@@ -384,7 +450,7 @@ export function SettingsScreen({
                       key={res}
                       type="button"
                       onClick={() => onUpdate('resolution', res)}
-                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
                         settings.resolution === res
                           ? 'bg-sky-500 text-white'
                           : 'text-slate-600 dark:text-slate-300'
@@ -396,30 +462,8 @@ export function SettingsScreen({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
-                  Durasi Loop Klip
-                </p>
-                <div className="inline-flex p-1 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
-                  {([1, 3, 5] as const).map((min) => (
-                    <button
-                      key={min}
-                      type="button"
-                      onClick={() => onUpdate('loopMinutes', min)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                        settings.loopMinutes === min
-                          ? 'bg-sky-500 text-white'
-                          : 'text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {min} mnt
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-white">
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-900 dark:text-white">
                   Sensitivitas G-Sensor
                 </p>
                 <div className="inline-flex p-1 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
@@ -428,7 +472,7 @@ export function SettingsScreen({
                       key={lvl}
                       type="button"
                       onClick={() => onUpdate('gSensor', lvl)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
                         settings.gSensor === lvl
                           ? 'bg-sky-500 text-white'
                           : 'text-slate-600 dark:text-slate-300'
@@ -440,18 +484,18 @@ export function SettingsScreen({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-3 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Snapshot tersimpan: <strong className="font-mono-num text-slate-900 dark:text-white">{snapshotCount}</strong>
+              <div className="flex items-center justify-between gap-3 py-3 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  Snapshot: <strong className="font-mono-num text-slate-900 dark:text-white">{snapshotCount}</strong>
                 </p>
                 <button
                   type="button"
                   onClick={onClearSnapshots}
                   disabled={snapshotCount === 0}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 disabled:opacity-40 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Hapus Semua</span>
+                  <span>Hapus</span>
                 </button>
               </div>
             </>

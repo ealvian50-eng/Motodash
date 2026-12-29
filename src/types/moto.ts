@@ -10,12 +10,19 @@ export type ScreenId =
 
 export type RideMode = 'ECO' | 'NORMAL' | 'SPORT';
 
+export type EvGear = 'P' | 'R' | 'D';
+
+export type RegenLevel = 'OFF' | 'LOW' | 'HIGH';
+
+export type OrientationMode = 'auto' | 'portrait' | 'landscape';
+
 export type DashboardTheme = 'neon' | 'racing' | 'minimalis';
 
 export type SpeedUnit = 'km/h' | 'mph';
 
 export type SettingsCategory =
   | 'tampilan'
+  | 'ev'
   | 'suara'
   | 'konektivitas'
   | 'peta'
@@ -30,14 +37,16 @@ export type GSensorSensitivity = 'Rendah' | 'Sedang' | 'Tinggi';
 export interface MotoSettings {
   theme: DashboardTheme;
   darkMode: boolean;
+  orientation: OrientationMode;
   speedUnit: SpeedUnit;
+  regenLevel: RegenLevel;
+  sideStandInterlock: boolean;
   masterVolume: number;
-  virtualEngineSound: boolean;
+  avasSound: boolean;
   speedWarning: boolean;
   navBeep: boolean;
   bluetooth: boolean;
   wifi: boolean;
-  callNotifications: boolean;
   offlineMaps: boolean;
   voiceGuidance: boolean;
   mapStyle: MapStyleMode;
@@ -55,12 +64,26 @@ export interface RouteStep {
   speedLimit: number;
 }
 
+export interface ChargingStation {
+  id: string;
+  name: string;
+  operator: string;
+  powerKw: number;
+  distanceKm: number;
+  availableSlots: number;
+  totalSlots: number;
+  connector: string;
+  mapX: number;
+  mapY: number;
+}
+
 export interface NavRoute {
   id: string;
   name: string;
   totalDistanceKm: number;
   etaMinutes: number;
   avgSpeedKmh: number;
+  isChargingRoute?: boolean;
   steps: RouteStep[];
 }
 
@@ -85,13 +108,28 @@ export interface DashcamSnapshot {
   locked: boolean;
 }
 
+export interface TripLog {
+  id: string;
+  dateLabel: string;
+  distanceKm: number;
+  durationSec: number;
+  avgSpeedKmh: number;
+  maxSpeedKmh: number;
+  energyWh: number;
+  whPerKm: number;
+}
+
 export interface TelemetryPoint {
   t: number;
   speedKmh: number;
-  powerKw: number;
+  powerKw: number; // positive = discharge, negative = regen
 }
 
 export interface RideState {
+  gear: EvGear;
+  sideStandDown: boolean;
+  isCharging: boolean;
+  chargePowerKw: number;
   isRiding: boolean;
   autoCruise: boolean;
   speedKmh: number;
@@ -100,13 +138,19 @@ export interface RideState {
   tripKm: number;
   odoKm: number;
   batteryPct: number;
+  batteryHealthPct: number;
   rangeKm: number;
   voltageV: number;
   currentA: number;
-  powerKw: number;
+  powerKw: number; // positive = draw, negative = regen
+  regenKw: number;
+  tripEnergyWh: number;
+  tripRegenWh: number;
+  efficiencyWhKm: number;
   motorTempC: number;
+  controllerTempC: number;
   batteryTempC: number;
-  cellLevels: number[];
+  cellVoltages: number[]; // 10 sampled groups representing 20S pack
   maxSpeedKmh: number;
   avgSpeedKmh: number;
   rideSeconds: number;

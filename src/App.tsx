@@ -23,18 +23,27 @@ export default function App() {
   const [screen, setScreen] = useState<ScreenId>('home');
   const [quickPanelOpen, setQuickPanelOpen] = useState(false);
   const [standby, setStandby] = useState(false);
+  const [viewportIsPortrait, setViewportIsPortrait] = useState(() =>
+    typeof window !== 'undefined' ? window.innerHeight > window.innerWidth : false
+  );
 
   const {
     settings,
     updateSetting,
     ride,
     snapshots,
+    tripLogs,
     throttleInput,
     setThrottleInput,
     braking,
     setBraking,
     toast,
     showToast,
+    setGear,
+    toggleSideStand,
+    toggleCharging,
+    setChargePowerKw,
+    cycleRegen,
     cycleRideMode,
     setRideMode,
     toggleAutoCruise,
@@ -43,10 +52,28 @@ export default function App() {
     toggleClipLock,
     takeSnapshot,
     clearSnapshots,
+    saveCurrentTrip,
+    deleteTripLog,
     resetTrip,
   } = useMotoSimulation();
 
-  // Close Quick Panel with Escape
+  // Track real viewport aspect ratio for 'auto' orientation mode
+  useEffect(() => {
+    const onResize = () => {
+      setViewportIsPortrait(window.innerHeight > window.innerWidth);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Effective orientation driving all screen layouts
+  const isPortrait =
+    settings.orientation === 'portrait'
+      ? true
+      : settings.orientation === 'landscape'
+      ? false
+      : viewportIsPortrait;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -60,6 +87,12 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [quickPanelOpen, screen]);
+
+  const handleToggleOrientation = () => {
+    const next = isPortrait ? 'landscape' : 'portrait';
+    updateSetting('orientation', next);
+    showToast(`Mode layar: ${next === 'portrait' ? 'Portrait' : 'Landscape'}`);
+  };
 
   const handleReadyToRide = () => {
     startAutoCruise();
@@ -83,9 +116,13 @@ export default function App() {
         settings.darkMode ? 'bg-[#02050c] text-slate-100' : 'bg-slate-200 text-slate-900'
       }`}
     >
-      {/* Smart Motorcycle Display Bezel Container */}
+      {/* Smart EV Display Bezel Container adapting cleanly between Portrait & Landscape */}
       <div
-        className={`relative w-full max-w-[1360px] h-[100dvh] sm:h-[min(860px,calc(100dvh-2rem))] sm:rounded-[28px] overflow-hidden flex flex-col transition-all duration-300 ${
+        className={`relative w-full overflow-hidden flex flex-col transition-all duration-300 ${
+          isPortrait
+            ? 'max-w-[440px] h-[100dvh] sm:h-[min(860px,calc(100dvh-2rem))] sm:rounded-[34px]'
+            : 'max-w-[1360px] h-[100dvh] sm:h-[min(820px,calc(100dvh-2rem))] sm:rounded-[28px]'
+        } ${
           settings.darkMode
             ? 'bg-[#040a16] moto-grid-bg moto-frame-shadow'
             : 'bg-slate-50 light-grid-bg light-frame-shadow'
@@ -93,17 +130,20 @@ export default function App() {
       >
         <StatusBar
           currentScreen={screen}
+          isPortrait={isPortrait}
           onNavigate={setScreen}
           onOpenQuickPanel={() => setQuickPanelOpen(true)}
-          batteryPct={ride.batteryPct}
-          isRecording={ride.isRecording}
+          onToggleOrientation={handleToggleOrientation}
+          ride={ride}
           settings={settings}
         />
 
-        {/* Active Screen Viewport */}
         <main className="relative flex-1 min-h-0 overflow-hidden">
           {screen === 'home' && (
             <HomeScreen
+              isPortrait={isPortrait}
+              ride={ride}
+              settings={settings}
               onNavigate={setScreen}
               onReadyToRide={handleReadyToRide}
             />
@@ -111,20 +151,26 @@ export default function App() {
 
           {screen === 'cockpit' && (
             <CockpitScreen
+              isPortrait={isPortrait}
               ride={ride}
               settings={settings}
               throttleInput={throttleInput}
               braking={braking}
               onThrottleChange={setThrottleInput}
               onBrakingChange={setBraking}
+              onSetGear={setGear}
               onCycleRideMode={cycleRideMode}
+              onCycleRegen={cycleRegen}
               onToggleAutoCruise={toggleAutoCruise}
+              onToggleSideStand={toggleSideStand}
+              onToggleCharging={toggleCharging}
               onOpenEv={() => setScreen('ev')}
             />
           )}
 
           {screen === 'navigation' && (
             <NavigationScreen
+              isPortrait={isPortrait}
               ride={ride}
               settings={settings}
               onToast={showToast}
@@ -132,11 +178,18 @@ export default function App() {
           )}
 
           {screen === 'ev' && (
-            <EvSystemScreen ride={ride} settings={settings} />
+            <EvSystemScreen
+              isPortrait={isPortrait}
+              ride={ride}
+              settings={settings}
+              onToggleCharging={toggleCharging}
+              onSetChargePower={setChargePowerKw}
+            />
           )}
 
           {screen === 'dashcam' && (
             <DashcamScreen
+              isPortrait={isPortrait}
               ride={ride}
               settings={settings}
               snapshots={snapshots}
@@ -149,11 +202,19 @@ export default function App() {
           )}
 
           {screen === 'telemetry' && (
-            <TelemetryScreen ride={ride} settings={settings} />
+            <TelemetryScreen
+              isPortrait={isPortrait}
+              ride={ride}
+              settings={settings}
+              tripLogs={tripLogs}
+              onSaveTrip={saveCurrentTrip}
+              onDeleteTrip={deleteTripLog}
+            />
           )}
 
           {screen === 'media' && (
             <MediaScreen
+              isPortrait={isPortrait}
               settings={settings}
               onVolumeChange={(vol) => updateSetting('masterVolume', vol)}
             />
@@ -161,6 +222,7 @@ export default function App() {
 
           {screen === 'settings' && (
             <SettingsScreen
+              isPortrait={isPortrait}
               settings={settings}
               snapshotCount={snapshots.length}
               onUpdate={updateSetting}
@@ -168,24 +230,25 @@ export default function App() {
             />
           )}
 
-          {/* Subtle Action Feedback Toast */}
           {toast && (
             <div
               role="status"
               aria-live="polite"
-              className="pointer-events-none fixed sm:absolute bottom-20 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-slate-900/92 dark:bg-[#081c36]/95 border border-cyan-400/50 text-white text-xs sm:text-sm font-medium shadow-[0_8px_30px_rgba(0,0,0,0.45)] whitespace-nowrap"
+              className="pointer-events-none fixed sm:absolute bottom-20 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-slate-900/92 dark:bg-[#081c36]/95 border border-cyan-400/50 text-white text-xs font-medium shadow-xl whitespace-nowrap max-w-[90%] truncate"
             >
               {toast}
             </div>
           )}
         </main>
 
-        {/* Bottom Dock on sub-screens for effortless jumping across all 8 views */}
         {screen !== 'home' && (
-          <BottomDock currentScreen={screen} onNavigate={setScreen} />
+          <BottomDock
+            currentScreen={screen}
+            isPortrait={isPortrait}
+            onNavigate={setScreen}
+          />
         )}
 
-        {/* Quick Panel Overlay */}
         <QuickPanelModal
           open={quickPanelOpen}
           onClose={() => setQuickPanelOpen(false)}
@@ -198,16 +261,13 @@ export default function App() {
             updateSetting('bluetooth', next);
             showToast(`Bluetooth ${next ? 'aktif' : 'nonaktif'}`);
           }}
-          onToggleEngineSound={() => {
-            const next = !settings.virtualEngineSound;
-            updateSetting('virtualEngineSound', next);
-            showToast(`Suara Mesin Virtual ${next ? 'aktif' : 'nonaktif'}`);
+          onToggleAvas={() => {
+            const next = !settings.avasSound;
+            updateSetting('avasSound', next);
+            showToast(`Suara AVAS ${next ? 'aktif' : 'nonaktif'}`);
           }}
-          onToggleOfflineMaps={() => {
-            const next = !settings.offlineMaps;
-            updateSetting('offlineMaps', next);
-            showToast(`Peta Offline ${next ? 'aktif' : 'nonaktif'}`);
-          }}
+          onCycleRegen={cycleRegen}
+          onToggleCharging={toggleCharging}
           onToggleEcoMode={handleToggleEco}
           onResetTrip={resetTrip}
           onStandby={() => {
@@ -216,7 +276,6 @@ export default function App() {
           }}
         />
 
-        {/* Standby Lock Screen */}
         {standby && (
           <StandbyScreen
             onWake={() => {

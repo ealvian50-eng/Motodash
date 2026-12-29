@@ -2,11 +2,11 @@ import type { MusicTrack } from '../types/moto';
 
 class MotoAudioEngine {
   private ctx: AudioContext | null = null;
-  private engineOsc1: OscillatorNode | null = null;
-  private engineOsc2: OscillatorNode | null = null;
-  private engineFilter: BiquadFilterNode | null = null;
-  private engineGain: GainNode | null = null;
-  private engineActive = false;
+  private avasOsc1: OscillatorNode | null = null;
+  private avasOsc2: OscillatorNode | null = null;
+  private avasFilter: BiquadFilterNode | null = null;
+  private avasGain: GainNode | null = null;
+  private avasActive = false;
 
   private musicTimer: number | null = null;
   private musicStep = 0;
@@ -15,7 +15,10 @@ class MotoAudioEngine {
     if (typeof window === 'undefined') return null;
     try {
       if (!this.ctx) {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
       }
@@ -28,24 +31,29 @@ class MotoAudioEngine {
     }
   }
 
-  public updateEngine(enabled: boolean, speedKmh: number, volumePct: number): void {
+  /**
+   * EV AVAS (Acoustic Vehicle Alerting System) inverter hum.
+   * Smooth sine/triangle harmonic sweep instead of ICE combustion noise.
+   */
+  public updateAvas(enabled: boolean, speedKmh: number, volumePct: number, isRegen: boolean): void {
     if (!enabled) {
-      this.stopEngine();
+      this.stopAvas();
       return;
     }
     const ctx = this.ensureContext();
     if (!ctx) return;
 
-    if (!this.engineActive) {
+    if (!this.avasActive) {
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
 
-      osc1.type = 'sawtooth';
+      osc1.type = 'sine';
       osc2.type = 'triangle';
-      filter.type = 'lowpass';
-      filter.frequency.value = 320;
+      filter.type = 'bandpass';
+      filter.frequency.value = 340;
+      filter.Q.value = 1.6;
       gain.gain.value = 0.001;
 
       osc1.connect(filter);
@@ -56,40 +64,41 @@ class MotoAudioEngine {
       osc1.start();
       osc2.start();
 
-      this.engineOsc1 = osc1;
-      this.engineOsc2 = osc2;
-      this.engineFilter = filter;
-      this.engineGain = gain;
-      this.engineActive = true;
+      this.avasOsc1 = osc1;
+      this.avasOsc2 = osc2;
+      this.avasFilter = filter;
+      this.avasGain = gain;
+      this.avasActive = true;
     }
 
-    const ratio = Math.min(1, Math.max(0, speedKmh / 160));
-    const baseFreq = 72 + ratio * 195;
+    const ratio = Math.min(1, Math.max(0, speedKmh / 140));
+    const baseFreq = isRegen ? 220 + ratio * 280 : 155 + ratio * 390;
     const now = ctx.currentTime;
-    this.engineOsc1?.frequency.setTargetAtTime(baseFreq, now, 0.08);
-    this.engineOsc2?.frequency.setTargetAtTime(baseFreq * 1.5, now, 0.08);
-    this.engineFilter?.frequency.setTargetAtTime(220 + ratio * 1100, now, 0.08);
-    const targetGain = (volumePct / 100) * (0.018 + ratio * 0.045);
-    this.engineGain?.gain.setTargetAtTime(targetGain, now, 0.08);
+    this.avasOsc1?.frequency.setTargetAtTime(baseFreq, now, 0.07);
+    this.avasOsc2?.frequency.setTargetAtTime(baseFreq * 1.498, now, 0.07);
+    this.avasFilter?.frequency.setTargetAtTime(280 + ratio * 920, now, 0.07);
+    const activeFactor = speedKmh < 1 ? 0.08 : 0.35 + ratio * 0.65;
+    const targetGain = (volumePct / 100) * 0.042 * activeFactor;
+    this.avasGain?.gain.setTargetAtTime(targetGain, now, 0.07);
   }
 
-  public stopEngine(): void {
-    if (!this.engineActive) return;
+  public stopAvas(): void {
+    if (!this.avasActive) return;
     try {
-      this.engineOsc1?.stop();
-      this.engineOsc2?.stop();
-      this.engineOsc1?.disconnect();
-      this.engineOsc2?.disconnect();
-      this.engineFilter?.disconnect();
-      this.engineGain?.disconnect();
+      this.avasOsc1?.stop();
+      this.avasOsc2?.stop();
+      this.avasOsc1?.disconnect();
+      this.avasOsc2?.disconnect();
+      this.avasFilter?.disconnect();
+      this.avasGain?.disconnect();
     } catch {
       // ignore stopped nodes
     }
-    this.engineOsc1 = null;
-    this.engineOsc2 = null;
-    this.engineFilter = null;
-    this.engineGain = null;
-    this.engineActive = false;
+    this.avasOsc1 = null;
+    this.avasOsc2 = null;
+    this.avasFilter = null;
+    this.avasGain = null;
+    this.avasActive = false;
   }
 
   public startMusic(track: MusicTrack, volumePct: number, muted: boolean): void {
@@ -109,7 +118,6 @@ class MotoAudioEngine {
       const freq = track.rootHz * Math.pow(2, offset / 12);
       const now = this.ctx.currentTime;
 
-      // Arpeggio synth tone
       const osc = this.ctx.createOscillator();
       const filter = this.ctx.createBiquadFilter();
       const gain = this.ctx.createGain();
@@ -120,7 +128,10 @@ class MotoAudioEngine {
 
       gain.gain.setValueAtTime(0.001, now);
       gain.gain.linearRampToValueAtTime(gainLevel, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + intervalMs / 1000 * 0.92);
+      gain.gain.exponentialRampToValueAtTime(
+        0.0008,
+        now + (intervalMs / 1000) * 0.92
+      );
 
       osc.connect(filter);
       filter.connect(gain);
@@ -128,7 +139,6 @@ class MotoAudioEngine {
       osc.start(now);
       osc.stop(now + intervalMs / 1000);
 
-      // Soft bass pulse every 4 steps
       if (this.musicStep % 4 === 0) {
         const bass = this.ctx.createOscillator();
         const bassGain = this.ctx.createGain();
@@ -156,7 +166,7 @@ class MotoAudioEngine {
     }
   }
 
-  public playBeep(freq = 660, durationSec = 0.09, volumePct = 50): void {
+  public playBeep(freq = 660, durationSec = 0.08, volumePct = 50): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -164,7 +174,7 @@ class MotoAudioEngine {
     const gain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, now);
-    const level = Math.max(0.001, (volumePct / 100) * 0.055);
+    const level = Math.max(0.001, (volumePct / 100) * 0.05);
     gain.gain.setValueAtTime(level, now);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
     osc.connect(gain);

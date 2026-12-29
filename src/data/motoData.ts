@@ -1,4 +1,10 @@
-import type { MotoSettings, MusicTrack, NavRoute } from '../types/moto';
+import type {
+  ChargingStation,
+  MotoSettings,
+  MusicTrack,
+  NavRoute,
+  TripLog,
+} from '../types/moto';
 
 export const ASSETS = {
   heroBanner: '/src/assets/images/moto_hero_banner_1798512276634.jpg',
@@ -9,14 +15,16 @@ export const ASSETS = {
 export const DEFAULT_SETTINGS: MotoSettings = {
   theme: 'racing',
   darkMode: true,
+  orientation: 'auto',
   speedUnit: 'km/h',
+  regenLevel: 'LOW',
+  sideStandInterlock: true,
   masterVolume: 72,
-  virtualEngineSound: false,
+  avasSound: false,
   speedWarning: true,
   navBeep: true,
   bluetooth: true,
   wifi: true,
-  callNotifications: true,
   offlineMaps: true,
   voiceGuidance: true,
   mapStyle: '3d',
@@ -25,7 +33,49 @@ export const DEFAULT_SETTINGS: MotoSettings = {
   gSensor: 'Sedang',
 };
 
-export const INITIAL_CELL_LEVELS = [62, 66, 70, 74, 71, 78, 82, 86, 84, 80];
+// Realistic 20S lithium pack average cell voltage per group (2S each -> display per cell ~3.66V)
+export const INITIAL_CELL_VOLTAGES = [
+  3.67, 3.68, 3.66, 3.69, 3.67, 3.68, 3.68, 3.67, 3.66, 3.69,
+];
+
+export const CHARGING_STATIONS: ChargingStation[] = [
+  {
+    id: 'spklu-demangan',
+    name: 'SPKLU PLN Demangan',
+    operator: 'PLN Mobile',
+    powerKw: 7.4,
+    distanceKm: 1.2,
+    availableSlots: 3,
+    totalSlots: 4,
+    connector: 'Type 2 AC',
+    mapX: 890,
+    mapY: 325,
+  },
+  {
+    id: 'spklu-gejayan',
+    name: 'Swap & Charge Gejayan',
+    operator: 'Volta Point',
+    powerKw: 3.3,
+    distanceKm: 2.8,
+    availableSlots: 5,
+    totalSlots: 6,
+    connector: 'EV Scooter AC',
+    mapX: 300,
+    mapY: 310,
+  },
+  {
+    id: 'spklu-ringroad',
+    name: 'SPKLU Fast Ring Road',
+    operator: 'PLN Fast',
+    powerKw: 22,
+    distanceKm: 4.5,
+    availableSlots: 2,
+    totalSlots: 2,
+    connector: 'CCS2 / Type 2',
+    mapX: 960,
+    mapY: 600,
+  },
+];
 
 export const NAV_ROUTES: NavRoute[] = [
   {
@@ -59,13 +109,31 @@ export const NAV_ROUTES: NavRoute[] = [
         distanceMeters: 480,
         speedLimit: 80,
       },
+    ],
+  },
+  {
+    id: 'spklu-demangan',
+    name: 'SPKLU PLN Demangan',
+    totalDistanceKm: 1.2,
+    etaMinutes: 4,
+    avgSpeedKmh: 38,
+    isChargingRoute: true,
+    steps: [
       {
-        id: 'd4',
+        id: 'c1',
         direction: 'right',
-        instruction: 'Ambil jalur keluar',
-        street: 'Jl. Kaliurang KM 6',
-        distanceMeters: 350,
-        speedLimit: 50,
+        instruction: 'Belok kanan ke SPKLU',
+        street: 'Area Parkir PLN Demangan',
+        distanceMeters: 180,
+        speedLimit: 40,
+      },
+      {
+        id: 'c2',
+        direction: 'straight',
+        instruction: 'Masuk area charger',
+        street: 'Bay Type 2 AC (7.4 kW)',
+        distanceMeters: 40,
+        speedLimit: 20,
       },
     ],
   },
@@ -92,14 +160,6 @@ export const NAV_ROUTES: NavRoute[] = [
         distanceMeters: 400,
         speedLimit: 50,
       },
-      {
-        id: 's3',
-        direction: 'right',
-        instruction: 'Belok kanan',
-        street: 'Jl. Medan Merdeka',
-        distanceMeters: 320,
-        speedLimit: 60,
-      },
     ],
   },
   {
@@ -125,15 +185,30 @@ export const NAV_ROUTES: NavRoute[] = [
         distanceMeters: 740,
         speedLimit: 40,
       },
-      {
-        id: 'l3',
-        direction: 'straight',
-        instruction: 'Lurus ke puncak',
-        street: 'Jl. Tangkuban Perahu',
-        distanceMeters: 1500,
-        speedLimit: 60,
-      },
     ],
+  },
+];
+
+export const INITIAL_TRIP_LOGS: TripLog[] = [
+  {
+    id: 'trip-seed-1',
+    dateLabel: 'Kemarin · 17:20',
+    distanceKm: 16.4,
+    durationSec: 1620,
+    avgSpeedKmh: 36,
+    maxSpeedKmh: 78,
+    energyWh: 475,
+    whPerKm: 29,
+  },
+  {
+    id: 'trip-seed-2',
+    dateLabel: '26 Des · 08:15',
+    distanceKm: 9.2,
+    durationSec: 840,
+    avgSpeedKmh: 39,
+    maxSpeedKmh: 68,
+    energyWh: 258,
+    whPerKm: 28,
   },
 ];
 
@@ -194,7 +269,10 @@ export const INITIAL_HISTORY = [
 ].map((speedKmh, idx) => ({
   t: idx,
   speedKmh,
-  powerKw: Number(((speedKmh / 68) * 1.32).toFixed(2)),
+  powerKw:
+    idx === 15 || idx === 16 || idx === 21
+      ? Number((-0.45 - (idx % 2) * 0.25).toFixed(2))
+      : Number(((speedKmh / 68) * 1.65).toFixed(2)),
 }));
 
 export function formatSpeed(speedKmh: number, unit: 'km/h' | 'mph'): number {
